@@ -1,7 +1,7 @@
-// Contador de visitas proprio: cada pagina vista vira uma mensagem num topico do
-// ntfy.sh, que guarda as mensagens por 12 horas. Um coletor no computador do
-// dono (bases_empresas/contatos/visitas.py) busca o topico e grava tudo num CSV
-// local. Nada fica num banco online.
+// Contador de visitas proprio: cada pagina vista e inserida na tabela visitas do
+// Supabase (desde 02/12/2026) e tambem mandada a um topico do ntfy.sh, que guarda
+// as mensagens por 12 horas. Um coletor no computador do dono
+// (bases_empresas/contatos/visitas.py) busca o topico e grava um CSV local de backup.
 //
 // Links por contato: ?ref=codigo marca a visita e fica guardado na sessao, para
 // as paginas seguintes tambem saberem de onde a pessoa veio. Os e-mails de
@@ -9,6 +9,8 @@
 // ?nao-contar=1 desliga a contagem neste navegador (?nao-contar=0 religa).
 (function () {
   var DESTINO = 'https://ntfy.sh/visitas-bd92004a297e78507327';
+  var SUPABASE = 'https://khkedvcesmaaczwboocb.supabase.co';
+  var CHAVE = 'sb_publishable_FauiYZecNitgttk5ZGtjiw_OPUEGdwq'; // publica por desenho; so insere
 
   function guardado(armazem, chave, valor) {
     try {
@@ -41,7 +43,15 @@
     visitante: visitante.slice(0, 40),
     user_agent: cortar(navigator.userAgent, 400)
   });
-  // sendBeacon sobrevive a troca de pagina (as paginas de CV redirecionam para o PDF).
+  // Supabase: insert direto com a publishable key (anon so pode inserir). keepalive
+  // sobrevive a troca de pagina (as paginas de CV redirecionam para o PDF).
+  fetch(SUPABASE + '/rest/v1/visitas', {
+    method: 'POST',
+    keepalive: true,
+    headers: { 'apikey': CHAVE, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
+    body: corpo
+  }).catch(function () {});
+  // Backup no ntfy (12 h), lido por visitas.py coletar.
   try {
     if (navigator.sendBeacon && navigator.sendBeacon(DESTINO, corpo)) return;
   } catch (e) {}
